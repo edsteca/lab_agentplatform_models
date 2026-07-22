@@ -1,0 +1,591 @@
+<title>Arquitectura · AutoARIMA Walmart Pipeline</title>
+<style>
+  :root {
+    --bg: #f7f8fa;
+    --surface: #ffffff;
+    --surface-2: #f1f3f4;
+    --border: #dadce0;
+    --border-strong: #bdc1c6;
+    --text: #202124;
+    --text-muted: #5f6368;
+    --accent: #1a73e8;
+    --gcp-blue: #4285f4;
+    --gcp-blue-2: #669df6;
+    --gcp-red: #ea4335;
+    --gcp-yellow: #fbbc04;
+    --gcp-green: #34a853;
+    --gcp-teal: #00838f;
+    --step-purple: #7b3ff2;
+    --grid: #eaecef;
+    --shadow: 0 1px 2px rgba(60,64,67,.08), 0 1px 3px rgba(60,64,67,.06);
+    color-scheme: light dark;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1419;
+      --surface: #1a1f2e;
+      --surface-2: #232838;
+      --border: #3c4257;
+      --border-strong: #4a5169;
+      --text: #e8eaed;
+      --text-muted: #9aa0a6;
+      --accent: #8ab4f8;
+      --gcp-blue: #669df6;
+      --gcp-blue-2: #8ab4f8;
+      --grid: #262b38;
+      --shadow: 0 1px 2px rgba(0,0,0,.4), 0 2px 6px rgba(0,0,0,.35);
+    }
+  }
+  :root[data-theme="light"] {
+    --bg: #f7f8fa; --surface: #ffffff; --surface-2: #f1f3f4;
+    --border: #dadce0; --border-strong: #bdc1c6;
+    --text: #202124; --text-muted: #5f6368;
+    --accent: #1a73e8; --gcp-blue: #4285f4; --gcp-blue-2: #669df6;
+    --grid: #eaecef;
+  }
+  :root[data-theme="dark"] {
+    --bg: #0f1419; --surface: #1a1f2e; --surface-2: #232838;
+    --border: #3c4257; --border-strong: #4a5169;
+    --text: #e8eaed; --text-muted: #9aa0a6;
+    --accent: #8ab4f8; --gcp-blue: #669df6; --gcp-blue-2: #8ab4f8;
+    --grid: #262b38;
+  }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: Roboto, -apple-system, BlinkMacSystemFont, "Segoe UI",
+                 "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    line-height: 1.5;
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 48px 32px 80px; }
+
+  header { margin-bottom: 40px; }
+  .eyebrow {
+    font-family: "SF Mono", ui-monospace, Consolas, "Roboto Mono", monospace;
+    font-size: 11px; letter-spacing: .12em; text-transform: uppercase;
+    color: var(--text-muted); margin-bottom: 10px;
+  }
+  h1 {
+    font-size: 32px; font-weight: 500; letter-spacing: -0.01em;
+    margin: 0 0 8px; text-wrap: balance;
+  }
+  .subtitle {
+    color: var(--text-muted); font-size: 15px; max-width: 62ch; margin: 0;
+  }
+  .chip-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 4px 10px; border-radius: 100px;
+    background: var(--surface-2); border: 1px solid var(--border);
+    font-size: 12px; color: var(--text-muted);
+    font-family: "SF Mono", ui-monospace, Consolas, monospace;
+  }
+  .chip .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--gcp-blue); }
+
+  .diagram-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: var(--shadow);
+    padding: 24px;
+    overflow-x: auto;
+  }
+  .diagram-card svg { display: block; width: 100%; height: auto; min-width: 900px; }
+
+  .params-card {
+    margin-top: 32px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: var(--shadow);
+    padding: 24px;
+  }
+  .params-card h2 {
+    font-size: 14px; font-weight: 500; margin: 0 0 4px;
+    letter-spacing: .04em; text-transform: uppercase; color: var(--text-muted);
+  }
+  .params-card p.hint {
+    margin: 0 0 20px; font-size: 13px; color: var(--text-muted);
+  }
+  .params {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 16px;
+  }
+  .param {
+    padding: 14px 16px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface-2);
+  }
+  .param .k {
+    font-family: "SF Mono", ui-monospace, Consolas, monospace;
+    font-size: 13px; color: var(--accent); font-weight: 500;
+  }
+  .param .v {
+    font-size: 12px; color: var(--text-muted); margin-top: 4px;
+    font-family: "SF Mono", ui-monospace, Consolas, monospace;
+  }
+  .param .d { font-size: 12px; color: var(--text); margin-top: 6px; }
+
+  footer {
+    margin-top: 40px; padding-top: 24px;
+    border-top: 1px solid var(--border);
+    font-size: 12px; color: var(--text-muted);
+    display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px;
+  }
+  footer code {
+    font-family: "SF Mono", ui-monospace, Consolas, monospace;
+    background: var(--surface-2); padding: 2px 6px; border-radius: 4px;
+    color: var(--text);
+  }
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Hands-on Lab · Vertex AI · Qualitas</div>
+    <h1>Pipeline AutoARIMA — Walmart Sales Forecast</h1>
+    <p class="subtitle">
+      Cuatro pasos orquestados por Vertex AI Pipelines: ingesta desde BigQuery,
+      entrenamiento con AutoARIMA/SARIMAX (búsqueda automática del orden + variables
+      exógenas), inferencia batch con métricas, y despliegue del modelo a un endpoint online.
+    </p>
+    <div class="chip-row">
+      <span class="chip"><span class="dot"></span>project: nv-workshop-qualitas</span>
+      <span class="chip"><span class="dot" style="background:var(--gcp-green)"></span>region: us-central1</span>
+      <span class="chip"><span class="dot" style="background:var(--gcp-yellow)"></span>dataset: walmart_sales</span>
+      <span class="chip"><span class="dot" style="background:var(--gcp-red)"></span>model: pmdarima (AutoARIMA/SARIMAX)</span>
+    </div>
+  </header>
+
+  <div class="diagram-card">
+    <svg viewBox="0 0 1180 640" xmlns="http://www.w3.org/2000/svg" role="img"
+         aria-label="Diagrama de la arquitectura del pipeline AutoARIMA en Vertex AI">
+      <defs>
+        <!-- Arrow marker -->
+        <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5"
+                markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="var(--accent)"/>
+        </marker>
+        <marker id="arrMuted" viewBox="0 0 10 10" refX="9" refY="5"
+                markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="var(--border-strong)"/>
+        </marker>
+
+        <!-- Background grid -->
+        <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse">
+          <path d="M 24 0 L 0 0 0 24" fill="none" stroke="var(--grid)" stroke-width="1"/>
+        </pattern>
+
+        <!-- ICON: BigQuery (stacked plates, blue) -->
+        <symbol id="ico-bq" viewBox="0 0 48 48">
+          <circle cx="20" cy="24" r="14" fill="none" stroke="var(--gcp-blue)" stroke-width="3"/>
+          <path d="M28,32 L38,42" stroke="var(--gcp-blue)" stroke-width="4" stroke-linecap="round"/>
+          <rect x="14" y="18" width="3" height="10" rx="1" fill="var(--gcp-blue)"/>
+          <rect x="19" y="14" width="3" height="14" rx="1" fill="var(--gcp-blue)"/>
+          <rect x="24" y="20" width="3" height="8" rx="1" fill="var(--gcp-blue)"/>
+        </symbol>
+
+        <!-- ICON: Cloud Storage (bucket) -->
+        <symbol id="ico-gcs" viewBox="0 0 48 48">
+          <path d="M8,14 L40,14 L36,40 L12,40 Z" fill="none"
+                stroke="var(--gcp-yellow)" stroke-width="3" stroke-linejoin="round"/>
+          <line x1="10" y1="22" x2="38" y2="22" stroke="var(--gcp-yellow)" stroke-width="2.5"/>
+          <circle cx="16" cy="18" r="1.5" fill="var(--gcp-yellow)"/>
+        </symbol>
+
+        <!-- ICON: Vertex AI (hexagon with node) -->
+        <symbol id="ico-vertex" viewBox="0 0 48 48">
+          <polygon points="24,4 42,14 42,34 24,44 6,34 6,14"
+                   fill="none" stroke="var(--gcp-blue)" stroke-width="3"/>
+          <circle cx="24" cy="24" r="4" fill="var(--gcp-blue)"/>
+          <circle cx="14" cy="18" r="2" fill="var(--gcp-blue-2)"/>
+          <circle cx="34" cy="18" r="2" fill="var(--gcp-blue-2)"/>
+          <circle cx="14" cy="32" r="2" fill="var(--gcp-blue-2)"/>
+          <circle cx="34" cy="32" r="2" fill="var(--gcp-blue-2)"/>
+          <line x1="24" y1="24" x2="14" y2="18" stroke="var(--gcp-blue-2)" stroke-width="1.5"/>
+          <line x1="24" y1="24" x2="34" y2="18" stroke="var(--gcp-blue-2)" stroke-width="1.5"/>
+          <line x1="24" y1="24" x2="14" y2="32" stroke="var(--gcp-blue-2)" stroke-width="1.5"/>
+          <line x1="24" y1="24" x2="34" y2="32" stroke="var(--gcp-blue-2)" stroke-width="1.5"/>
+        </symbol>
+
+        <!-- ICON: Model Registry (stacked layers) -->
+        <symbol id="ico-registry" viewBox="0 0 48 48">
+          <path d="M8,16 L24,8 L40,16 L24,24 Z" fill="none"
+                stroke="var(--gcp-green)" stroke-width="2.5" stroke-linejoin="round"/>
+          <path d="M8,24 L24,32 L40,24" fill="none"
+                stroke="var(--gcp-green)" stroke-width="2.5" stroke-linejoin="round"/>
+          <path d="M8,32 L24,40 L40,32" fill="none"
+                stroke="var(--gcp-green)" stroke-width="2.5" stroke-linejoin="round"/>
+        </symbol>
+
+        <!-- ICON: Endpoint (globe + arrow) -->
+        <symbol id="ico-endpoint" viewBox="0 0 48 48">
+          <circle cx="24" cy="24" r="14" fill="none"
+                  stroke="var(--gcp-red)" stroke-width="3"/>
+          <ellipse cx="24" cy="24" rx="6" ry="14" fill="none"
+                   stroke="var(--gcp-red)" stroke-width="2"/>
+          <line x1="10" y1="24" x2="38" y2="24" stroke="var(--gcp-red)" stroke-width="2"/>
+        </symbol>
+
+        <!-- ICON: Preprocess (funnel) -->
+        <symbol id="ico-pre" viewBox="0 0 48 48">
+          <path d="M8,10 L40,10 L28,26 L28,40 L20,36 L20,26 Z"
+                fill="var(--surface-2)" stroke="var(--gcp-teal)" stroke-width="2.5"
+                stroke-linejoin="round"/>
+        </symbol>
+
+        <!-- ICON: Train (target + gears) -->
+        <symbol id="ico-train" viewBox="0 0 48 48">
+          <circle cx="24" cy="24" r="14" fill="none" stroke="var(--gcp-teal)" stroke-width="2.5"/>
+          <circle cx="24" cy="24" r="8" fill="none" stroke="var(--gcp-teal)" stroke-width="2.5"/>
+          <circle cx="24" cy="24" r="3" fill="var(--gcp-teal)"/>
+          <line x1="24" y1="4" x2="24" y2="10" stroke="var(--gcp-teal)" stroke-width="2.5"/>
+          <line x1="24" y1="38" x2="24" y2="44" stroke="var(--gcp-teal)" stroke-width="2.5"/>
+          <line x1="4"  y1="24" x2="10" y2="24" stroke="var(--gcp-teal)" stroke-width="2.5"/>
+          <line x1="38" y1="24" x2="44" y2="24" stroke="var(--gcp-teal)" stroke-width="2.5"/>
+        </symbol>
+
+        <!-- ICON: Inference (chart + arrow) -->
+        <symbol id="ico-infer" viewBox="0 0 48 48">
+          <path d="M8,40 L8,12 M8,40 L40,40" stroke="var(--gcp-teal)" stroke-width="2.5" stroke-linecap="round"/>
+          <path d="M12,32 L20,24 L26,28 L36,14" fill="none"
+                stroke="var(--gcp-teal)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+          <circle cx="36" cy="14" r="3" fill="var(--gcp-teal)"/>
+        </symbol>
+
+        <!-- ICON: Deploy (rocket-ish) -->
+        <symbol id="ico-deploy" viewBox="0 0 48 48">
+          <path d="M24,6 L34,20 L34,32 L14,32 L14,20 Z" fill="none"
+                stroke="var(--gcp-teal)" stroke-width="2.5" stroke-linejoin="round"/>
+          <circle cx="24" cy="20" r="3" fill="var(--gcp-teal)"/>
+          <path d="M14,32 L10,40 L18,36" fill="var(--gcp-teal)" opacity=".55"/>
+          <path d="M34,32 L38,40 L30,36" fill="var(--gcp-teal)" opacity=".55"/>
+        </symbol>
+      </defs>
+
+      <rect width="1180" height="640" fill="url(#grid)" opacity=".55"/>
+
+      <!-- ============ SOURCE: BigQuery ============ -->
+      <g transform="translate(30,240)">
+        <rect width="150" height="140" rx="12"
+              fill="var(--surface)" stroke="var(--border)" stroke-width="1.5"/>
+        <use href="#ico-bq" x="51" y="16" width="48" height="48"/>
+        <text x="75" y="86" text-anchor="middle"
+              font-size="14" font-weight="500" fill="var(--text)">BigQuery</text>
+        <text x="75" y="104" text-anchor="middle"
+              font-size="11" fill="var(--text-muted)"
+              font-family="'SF Mono', ui-monospace, Consolas, monospace">
+          walmart_sales
+        </text>
+        <text x="75" y="120" text-anchor="middle" font-size="10"
+              fill="var(--text-muted)">
+          train · features · stores
+        </text>
+      </g>
+
+      <!-- Arrow BQ -> Pipeline -->
+      <line x1="180" y1="310" x2="222" y2="310"
+            stroke="var(--accent)" stroke-width="2" marker-end="url(#arr)"/>
+
+      <!-- ============ VERTEX AI PIPELINES CONTAINER ============ -->
+      <g>
+        <rect x="222" y="140" width="720" height="340" rx="14"
+              fill="var(--surface)" stroke="var(--gcp-blue)" stroke-width="1.5"
+              stroke-dasharray="4 4" opacity=".92"/>
+        <!-- Container header -->
+        <g transform="translate(240, 160)">
+          <use href="#ico-vertex" x="0" y="0" width="28" height="28"/>
+          <text x="38" y="14" font-size="13" font-weight="500" fill="var(--text)">
+            Vertex AI Pipelines
+          </text>
+          <text x="38" y="30" font-size="11" fill="var(--text-muted)"
+                font-family="'SF Mono', ui-monospace, Consolas, monospace">
+            autoarima-walmart-forecast
+          </text>
+        </g>
+        <text x="922" y="174" text-anchor="end" font-size="10"
+              fill="var(--text-muted)"
+              font-family="'SF Mono', ui-monospace, Consolas, monospace">
+          KFP v2 · compilado a JSON
+        </text>
+
+        <!-- ============ 4 STEP BOXES ============ -->
+        <!-- Step 1: Preprocess -->
+        <g transform="translate(250, 220)">
+          <rect width="150" height="220" rx="10"
+                fill="var(--surface-2)" stroke="var(--border)" stroke-width="1"/>
+          <circle cx="20" cy="20" r="12" fill="var(--gcp-teal)"/>
+          <text x="20" y="24" text-anchor="middle" font-size="12"
+                font-weight="600" fill="white">1</text>
+          <use href="#ico-pre" x="51" y="42" width="48" height="48"/>
+          <text x="75" y="110" text-anchor="middle" font-size="13"
+                font-weight="500" fill="var(--text)">Preprocess</text>
+          <text x="75" y="130" text-anchor="middle" font-size="10"
+                fill="var(--text-muted)">Filtra Store</text>
+          <text x="75" y="145" text-anchor="middle" font-size="10"
+                fill="var(--text-muted)">Join features + stores</text>
+          <text x="75" y="160" text-anchor="middle" font-size="10"
+                fill="var(--text-muted)">Agrega semanal/mensual</text>
+          <text x="75" y="175" text-anchor="middle" font-size="10"
+                fill="var(--text-muted)">Split train/test</text>
+          <rect x="18" y="190" width="114" height="20" rx="4"
+                fill="var(--surface)" stroke="var(--border)"/>
+          <text x="75" y="204" text-anchor="middle" font-size="10"
+                fill="var(--gcp-blue)"
+                font-family="'SF Mono', ui-monospace, Consolas, monospace">
+            → parquet
+          </text>
+        </g>
+        <!-- Arrow 1->2 -->
+        <line x1="400" y1="330" x2="422" y2="330"
+              stroke="var(--accent)" stroke-width="2" marker-end="url(#arr)"/>
+
+        <!-- Step 2: Train -->
+        <g transform="translate(422, 220)">
+          <rect width="150" height="220" rx="10"
+                fill="var(--surface-2)" stroke="var(--border)" stroke-width="1"/>
+          <circle cx="20" cy="20" r="12" fill="var(--gcp-teal)"/>
+          <text x="20" y="24" text-anchor="middle" font-size="12"
+                font-weight="600" fill="white">2</text>
+          <use href="#ico-train" x="51" y="42" width="48" height="48"/>
+          <text x="75" y="110" text-anchor="middle" font-size="13"
+                font-weight="500" fill="var(--text)">Train (AutoARIMA)</text>
+          <text x="75" y="130" text-anchor="middle" font-size="10"
+                fill="var(--text-muted)">pmdarima · SARIMAX</text>
+          <text x="75" y="145" text-anchor="middle" font-size="10"
+                fill="var(--text-muted)">Búsqueda auto (p,d,q)</text>
+          <text x="75" y="160" text-anchor="middle" font-size="10"
+                fill="var(--text-muted)">Exógenas + estacional</text>
+          <text x="75" y="175" text-anchor="middle" font-size="10"
+                fill="var(--text-muted)">CPU · 2vCPU · 4GB</text>
+          <rect x="18" y="190" width="114" height="20" rx="4"
+                fill="var(--surface)" stroke="var(--border)"/>
+          <text x="75" y="204" text-anchor="middle" font-size="10"
+                fill="var(--gcp-blue)"
+                font-family="'SF Mono', ui-monospace, Consolas, monospace">
+            → model.joblib
+          </text>
+        </g>
+        <!-- Arrow 2->3 -->
+        <line x1="572" y1="330" x2="594" y2="330"
+              stroke="var(--accent)" stroke-width="2" marker-end="url(#arr)"/>
+
+        <!-- Step 3: Inference -->
+        <g transform="translate(594, 220)">
+          <rect width="150" height="220" rx="10"
+                fill="var(--surface-2)" stroke="var(--border)" stroke-width="1"/>
+          <circle cx="20" cy="20" r="12" fill="var(--gcp-teal)"/>
+          <text x="20" y="24" text-anchor="middle" font-size="12"
+                font-weight="600" fill="white">3</text>
+          <use href="#ico-infer" x="51" y="42" width="48" height="48"/>
+          <text x="75" y="110" text-anchor="middle" font-size="13"
+                font-weight="500" fill="var(--text)">Inference</text>
+          <text x="75" y="130" text-anchor="middle" font-size="10"
+                fill="var(--text-muted)">Predict sobre test</text>
+          <text x="75" y="145" text-anchor="middle" font-size="10"
+                fill="var(--text-muted)">Métricas: MAE / RMSE</text>
+          <text x="75" y="160" text-anchor="middle" font-size="10"
+                fill="var(--text-muted)">MAPE % por horizonte</text>
+          <text x="75" y="175" text-anchor="middle" font-size="10"
+                fill="var(--text-muted)">Visibles en la UI</text>
+          <rect x="18" y="190" width="114" height="20" rx="4"
+                fill="var(--surface)" stroke="var(--border)"/>
+          <text x="75" y="204" text-anchor="middle" font-size="10"
+                fill="var(--gcp-blue)"
+                font-family="'SF Mono', ui-monospace, Consolas, monospace">
+            → metrics
+          </text>
+        </g>
+        <!-- Arrow 3->4 -->
+        <line x1="744" y1="330" x2="766" y2="330"
+              stroke="var(--accent)" stroke-width="2" marker-end="url(#arr)"/>
+
+        <!-- Step 4: Deploy -->
+        <g transform="translate(766, 220)">
+          <rect width="150" height="220" rx="10"
+                fill="var(--surface-2)" stroke="var(--border)" stroke-width="1"/>
+          <circle cx="20" cy="20" r="12" fill="var(--gcp-teal)"/>
+          <text x="20" y="24" text-anchor="middle" font-size="12"
+                font-weight="600" fill="white">4</text>
+          <use href="#ico-deploy" x="51" y="42" width="48" height="48"/>
+          <text x="75" y="110" text-anchor="middle" font-size="13"
+                font-weight="500" fill="var(--text)">Deploy Endpoint</text>
+          <text x="75" y="130" text-anchor="middle" font-size="10"
+                fill="var(--text-muted)">Upload al Model Registry</text>
+          <text x="75" y="145" text-anchor="middle" font-size="10"
+                fill="var(--text-muted)">Crea/reusa Endpoint</text>
+          <text x="75" y="160" text-anchor="middle" font-size="10"
+                fill="var(--text-muted)">Traffic 100%</text>
+          <text x="75" y="175" text-anchor="middle" font-size="10"
+                fill="var(--text-muted)">Online prediction</text>
+          <rect x="18" y="190" width="114" height="20" rx="4"
+                fill="var(--surface)" stroke="var(--border)"/>
+          <text x="75" y="204" text-anchor="middle" font-size="10"
+                fill="var(--gcp-blue)"
+                font-family="'SF Mono', ui-monospace, Consolas, monospace">
+            → endpoint URI
+          </text>
+        </g>
+      </g>
+
+      <!-- ============ GCS underneath ============ -->
+      <g transform="translate(222, 505)">
+        <rect width="720" height="70" rx="10"
+              fill="var(--surface)" stroke="var(--border)" stroke-width="1"
+              stroke-dasharray="3 3"/>
+        <use href="#ico-gcs" x="24" y="14" width="42" height="42"/>
+        <text x="80" y="36" font-size="13" font-weight="500" fill="var(--text)">
+          Cloud Storage
+        </text>
+        <text x="80" y="54" font-size="11" fill="var(--text-muted)"
+              font-family="'SF Mono', ui-monospace, Consolas, monospace">
+          gs://…/pipeline-root/{user_alias}/  ·  artefactos intermedios entre pasos
+        </text>
+      </g>
+      <!-- Dashed lines from steps down to GCS -->
+      <line x1="325" y1="440" x2="325" y2="505"
+            stroke="var(--border-strong)" stroke-width="1" stroke-dasharray="3 3"/>
+      <line x1="497" y1="440" x2="497" y2="505"
+            stroke="var(--border-strong)" stroke-width="1" stroke-dasharray="3 3"/>
+      <line x1="669" y1="440" x2="669" y2="505"
+            stroke="var(--border-strong)" stroke-width="1" stroke-dasharray="3 3"/>
+      <line x1="841" y1="440" x2="841" y2="505"
+            stroke="var(--border-strong)" stroke-width="1" stroke-dasharray="3 3"/>
+
+      <!-- ============ OUTPUTS: Model Registry + Endpoint ============ -->
+      <!-- Arrow pipeline -> Registry -->
+      <line x1="942" y1="240" x2="985" y2="220"
+            stroke="var(--accent)" stroke-width="2" marker-end="url(#arr)"/>
+      <line x1="942" y1="400" x2="985" y2="420"
+            stroke="var(--accent)" stroke-width="2" marker-end="url(#arr)"/>
+
+      <g transform="translate(985,160)">
+        <rect width="165" height="110" rx="12"
+              fill="var(--surface)" stroke="var(--border)" stroke-width="1.5"/>
+        <use href="#ico-registry" x="10" y="14" width="42" height="42"/>
+        <text x="60" y="34" font-size="13" font-weight="500" fill="var(--text)">
+          Model Registry
+        </text>
+        <text x="60" y="52" font-size="10" fill="var(--text-muted)"
+              font-family="'SF Mono', ui-monospace, Consolas, monospace">
+          autoarima-walmart-…
+        </text>
+        <text x="12" y="80" font-size="10" fill="var(--text-muted)">
+          Versionado del modelo
+        </text>
+        <text x="12" y="94" font-size="10" fill="var(--text-muted)">
+          Labels: store/freq/horizon
+        </text>
+      </g>
+
+      <g transform="translate(985,370)">
+        <rect width="165" height="110" rx="12"
+              fill="var(--surface)" stroke="var(--border)" stroke-width="1.5"/>
+        <use href="#ico-endpoint" x="10" y="14" width="42" height="42"/>
+        <text x="60" y="34" font-size="13" font-weight="500" fill="var(--text)">
+          Endpoint
+        </text>
+        <text x="60" y="52" font-size="10" fill="var(--text-muted)"
+              font-family="'SF Mono', ui-monospace, Consolas, monospace">
+          ep-autoarima-…
+        </text>
+        <text x="12" y="80" font-size="10" fill="var(--text-muted)">
+          Online prediction
+        </text>
+        <text x="12" y="94" font-size="10" fill="var(--text-muted)">
+          1 replica · n1-standard-2
+        </text>
+      </g>
+
+      <!-- Arrow Registry -> Endpoint -->
+      <path d="M1067,270 C1067,310 1067,340 1067,370"
+            fill="none" stroke="var(--accent)" stroke-width="2"
+            marker-end="url(#arr)"/>
+
+      <!-- Legend row -->
+      <g transform="translate(30, 30)">
+        <rect width="1120" height="80" rx="10"
+              fill="var(--surface)" stroke="var(--border)"/>
+        <text x="20" y="30" font-size="12" font-weight="500"
+              fill="var(--text-muted)"
+              font-family="'SF Mono', ui-monospace, Consolas, monospace"
+              letter-spacing="0.08em">
+          FLUJO DE DATOS
+        </text>
+        <text x="20" y="56" font-size="13" fill="var(--text)">
+          Datos crudos en BigQuery
+        </text>
+        <text x="20" y="74" font-size="11" fill="var(--text-muted)">
+          Los 3 CSV de Walmart (train, features, stores) se leen desde tablas gestionadas.
+        </text>
+        <text x="320" y="30" font-size="12" font-weight="500"
+              fill="var(--text-muted)"
+              font-family="'SF Mono', ui-monospace, Consolas, monospace"
+              letter-spacing="0.08em">
+          ORQUESTACIÓN
+        </text>
+        <text x="320" y="56" font-size="13" fill="var(--text)">
+          Vertex AI Pipelines (KFP v2)
+        </text>
+        <text x="320" y="74" font-size="11" fill="var(--text-muted)">
+          Cada paso corre en su propio contenedor, con caching y trazabilidad.
+        </text>
+        <text x="700" y="30" font-size="12" font-weight="500"
+              fill="var(--text-muted)"
+              font-family="'SF Mono', ui-monospace, Consolas, monospace"
+              letter-spacing="0.08em">
+          MODELO SERVIDO
+        </text>
+        <text x="700" y="56" font-size="13" fill="var(--text)">
+          Registry + Endpoint online
+        </text>
+        <text x="700" y="74" font-size="11" fill="var(--text-muted)">
+          El modelo entrenado queda listo para llamar por REST.
+        </text>
+      </g>
+    </svg>
+  </div>
+
+  <div class="params-card">
+    <h2>Parámetros del pipeline</h2>
+    <p class="hint">
+      Estos son los campos que aparecen en el paso <em>Configuración del entorno
+      de ejecución</em> cuando se clona la ejecución desde la UI de Vertex AI.
+      Los tres editables por el participante son <code>store_id</code>,
+      <code>freq</code> y <code>horizon</code>.
+    </p>
+    <div class="params">
+      <div class="param">
+        <div class="k">store_id</div>
+        <div class="v">int · 1–45</div>
+        <div class="d">Tienda a modelar. Cada tienda entrena un modelo independiente.</div>
+      </div>
+      <div class="param">
+        <div class="k">freq</div>
+        <div class="v">weekly | monthly</div>
+        <div class="d">Granularidad temporal. Monthly agrega ventas del mes.</div>
+      </div>
+      <div class="param">
+        <div class="k">horizon</div>
+        <div class="v">4 | 8 | 12</div>
+        <div class="d">Períodos futuros a predecir (semanas o meses según freq).</div>
+      </div>
+      <div class="param">
+        <div class="k">machine_type</div>
+        <div class="v">n1-standard-2 (default)</div>
+        <div class="d">Tamaño del compute para entrenar y servir.</div>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    <div>
+      Iconografía inspirada en la guía oficial de Google Cloud Icons ·
+      Modelo: <code>pmdarima</code> · AutoARIMA/SARIMAX (MIT License)
+    </div>
+    <div>v1.0 · Lab Qualitas</div>
+  </footer>
+</div>
