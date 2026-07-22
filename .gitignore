@@ -1,0 +1,10 @@
+# Notebooks: mantener el .ipynb, no los checkpoints
+.ipynb_checkpoints/
+
+# OS
+.DS_Store
+desktop.ini
+Thumbs.db
+
+# Datos grandes (los CSV originales están en Data/; no re-subir a git)
+*.parquet
